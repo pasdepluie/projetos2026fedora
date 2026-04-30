@@ -1,0 +1,89 @@
+select
+    SN1.N1_GRUPO as GRUPO,
+	trim(isnull(SN1.N1_CBASE, '-')) as ATIVO,
+	SN1.N1_CBASE as qtd,
+	trim(isnull(SN1.N1_DESCRIC, '-')) as DESC_ATIVO,
+    trim(isnull(ST9.T9_CODBEM, '-')) as T9_CODBEM,
+	SN3.N3_TIPO,
+	trim(SN3.N3_FIMDEPR) as FIMDEPR,
+	cast(SN3.N3_DINDEPR as date) as INI_DEPREC,
+	cast(SN3.N3_TXDEPR1 /12 as numeric(15, 3)) as DEPREC_MENSAL,
+	cast(SNG.NG_TXDEPR1 /12 as numeric(15, 3)) as DEPREC_MENSAL_GRUPO,
+
+	SN3.N3_CUSTBEM as CC,
+	SN3.N3_SUBCCON as ATIVIDADE,
+	trim(SN3.N3_CCONTAB) as CONTA,
+	(select trim(CT1010.CT1_DESC01) from CT1010 where CT1010.D_E_L_E_T_ = '' and CT1010.CT1_CONTA = SN3.N3_CCONTAB) as CONTA_ATIVO,
+
+	SN4.N4_CCUSTOT as CC_ORIGEM,
+	SN4.N4_CCUSTO as CC_MOV,
+	SN4.N4_SUBCTA as ATIVIDADE_MOV,
+	
+	SN3.N3_CCUSTO as CC_DESPESA,
+	SN3.N3_SUBCTA as ATIV_DESPESA,
+
+	SN3.N3_CCCDEP as CC_DEPR_ACUM,
+	SN3.N3_SUBCCDE as ATIV_DEPR_ACUM,
+	trim(SN3.N3_CCDEPR) as CONTA_DEPR_ACUM,
+	(select trim(CT1010.CT1_DESC01) from CT1010 where CT1010.D_E_L_E_T_ = '' and CT1010.CT1_CONTA = SN3.N3_CCDEPR) as CONTA_DEPR_ACUM,
+
+	SN3.N3_CCDESP as CC_DESP_DEPR,
+	SN3.N3_SUBCDEP as ATIV_DESP_DEPR,
+	trim(SN3.N3_CDEPREC) as CONTA_DESP_DEPR,
+	(select trim(CT1010.CT1_DESC01) from CT1010 where CT1010.D_E_L_E_T_ = '' and CT1010.CT1_CONTA = SN3.N3_CDEPREC) as CONTA_DESP_DEPR,
+
+	SN1.N1_NFISCAL,
+	SN1.N1_QUANTD,
+	SN3.N3_VORIG1 as VALOR_ORIGINAL,
+	SN3.N3_TXDEPR1 as DEPREC_ANUAL,
+	SN3.N3_VRDBAL1 as DEPREC_BALAN,
+	SN3.N3_VRDMES1 as VL_DEP_MENSAL,
+	SN3.N3_VRDACM1 as VL_DEP_ACUMUL,
+	SN3.N3_VMXDEPR as VL_DEP_MAXIMA,
+	
+	trim(SN4.N4_CONTA) as N4_CONTA,
+	(select trim(CT1010.CT1_DESC01) from CT1010 where CT1010.D_E_L_E_T_ = '' and CT1010.CT1_CONTA = SN4.N4_CONTA) as CONTA_MOV,
+	case when SN4.N4_CONTA like '1%' then 'ATIVO' else case when SN4.N4_CONTA like '3%' then 'RESULTADO' else 'OUTROS' end end as TIPO_CONTA_MOV,
+	convert(datetime, concat(SN4.N4_DATA, ' ', SN4.N4_HORA), 113) as DATA_MOV,
+	substring(SN4.N4_DATA, 1, 6) as PERIODO,
+	SN4.N4_LA,
+	SN4.N4_VLROC1 as VALOR_MOV,
+	SN4.N4_VLROC2,
+	SN4.N4_VLROC3,
+	SN4.N4_ORIGEM as ROTINA,
+	SN4.N4_TIPO,
+	SN4.N4_LP,
+
+	SN4.N4_OCORR,
+	case SN4.N4_OCORR
+		when 1 then 'BAIXA'
+		when 3 then 'ENT TRANSFERENCIA'
+		when 4 then 'SAI TRANSFERENCIA'
+		when 5 then 'CLASSIFICACAO'
+		when 6 then 'DEPRECIACAO'
+		else 'OUTROS'
+	end as TIPO_MOVIMENTO,
+	
+	SN4.N4_MOTIVO,
+	(select trim(SX5010.X5_DESCRI) from SX5010 where SX5010.D_E_L_E_T_ = '' and SX5010.X5_TABELA = '16' and SX5010.X5_CHAVE = SN4.N4_MOTIVO) as MOTIVO_MOV
+
+from SN4010 SN4 (nolock)
+	inner join SN3010 SN3 (nolock)
+		on SN3.D_E_L_E_T_ = ''
+		and SN3.N3_CBASE = SN4.N4_CBASE
+		and SN3.N3_ITEM = SN4.N4_ITEM
+
+		left join SN1010 SN1 (nolock)
+			on SN1.D_E_L_E_T_ = ''
+			and SN1.N1_CBASE = SN3.N3_CBASE
+			and SN1.N1_ITEM = SN3.N3_ITEM
+
+			left join ST9010 ST9 (nolock)
+				on ST9.D_E_L_E_T_ = ''
+				and ST9.T9_CODBEM = SN1.N1_CODBEM
+				
+				left join SNG010 SNG (nolock)
+					on SNG.D_E_L_E_T_ = ''
+					and SNG.NG_GRUPO = SN1.N1_GRUPO
+where
+        SN4.D_E_L_E_T_ = ''
